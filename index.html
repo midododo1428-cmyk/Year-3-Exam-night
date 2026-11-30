@@ -344,9 +344,9 @@ function wire(q){
   if(q.type==='tf') document.querySelectorAll('.tf').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(locked()) return; const k=+g.dataset.k; const a=S.ans[S.i]||[]; a[k]=b.dataset.v==='1'; S.ans[S.i]=a; g.querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x===b)); setActions(q); }));
   if(q.type==='key') document.querySelectorAll('.keys button').forEach(b=>b.onclick=()=>{ if(locked()) return; const v=S.ans[S.i]||{k:[],a:''}; const w=b.dataset.w; v.k=v.k.includes(w)?v.k.filter(x=>x!==w):[...v.k,w]; S.ans[S.i]=v; b.classList.toggle('sel');
      const good=v.k.length&&v.k.every(x=>q.keys.includes(x)); $('keyMsg').innerHTML = !v.k.length?'':(good?'✅ Yes! That is a key word. Now find it in the text.':'🤔 Question words like <b>'+v.k.filter(x=>!q.keys.includes(x)).join(', ')+'</b> are not key words. Find a <b>name</b> or an important word.'); setActions(q); });
-  document.querySelectorAll('#in,.oi').forEach(e=>e.oninput=e.onchange=()=>{ collect(q); setActions(q); });
+  document.querySelectorAll('#in,.oi').forEach(e=>{ if(locked()){ e.disabled=true; } e.oninput=e.onchange=()=>{ if(locked()) return; collect(q); setActions(q); }; });
 }
-function collect(q){ if(q.type==='text') S.ans[S.i]=$('in').value; if(q.type==='key'){ const v=S.ans[S.i]||{k:[],a:''}; v.a=$('in').value; S.ans[S.i]=v; } if(q.type==='order') S.ans[S.i]=[...document.querySelectorAll('.oi')].map(e=>e.value); }
+function collect(q){ if(locked()) return; if(q.type==='text') S.ans[S.i]=$('in').value; if(q.type==='key'){ const v=S.ans[S.i]||{k:[],a:''}; v.a=$('in').value; S.ans[S.i]=v; } if(q.type==='order') S.ans[S.i]=[...document.querySelectorAll('.oi')].map(e=>e.value); }
 function answered(q){ const v=S.ans[S.i]; if(v===undefined) return false; if(q.type==='mcq') return true; if(q.type==='text') return norm(v).length>0; if(q.type==='key') return norm(v.a).length>0 && v.k && v.k.length>0; if(q.type==='tf') return q.items.every((_,k)=>typeof v[k]==='boolean'); if(q.type==='order') return v.every(x=>x); return false; }
 function grade(q){ const v=S.ans[S.i];
   if(q.type==='mcq') return v===q.answer?R(q.marks,q.marks):R(0,q.marks,null,q.hint);
@@ -361,7 +361,7 @@ function showFeedback(q,r){ const k=r.kind; const tries=S.tries[S.i]||0; const s
 function setActions(q){ const r=S.final[S.i]; const tries=S.tries[S.i]||0; const can=answered(q)&&(!r||(r.score<r.max&&tries<2));
   const label=!r?'Check ✔':(r.score>=r.max?'Done ✔':(tries>=2?'Checked':'Check again ✔'));
   actions([{t:'◀ Back',cls:'ghost',f:()=>go(-1)},{t:label,cls:'gold',dis:!can,f:()=>doCheck(q)},{t:'Next ▶',dis:!r,f:()=>go(1)}]); }
-function doCheck(q){ collect(q); const r=grade(q); S.tries[S.i]=(S.tries[S.i]||0)+1; if(S.tries[S.i]===1) S.first[S.i]=r; S.final[S.i]=r; save(); showFeedback(q,r); setActions(q); pill(); fx(r.score>=r.max); }
+function doCheck(q){ collect(q); const r=grade(q); setTimeout(()=>{ if(locked()) document.querySelectorAll('#in,.oi').forEach(e=>{ e.disabled=true; }); },0); S.tries[S.i]=(S.tries[S.i]||0)+1; if(S.tries[S.i]===1) S.first[S.i]=r; S.final[S.i]=r; save(); showFeedback(q,r); setActions(q); pill(); fx(r.score>=r.max); }
 
 function renderIntro(){
   $('app').innerHTML=`<div class="card"><div class="mascotline"><img src="${IMG.mascot}" alt=""><div><h1>Exam Night 2</h1><div><b>How to answer Reading questions</b></div></div></div>
