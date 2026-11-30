@@ -193,6 +193,16 @@ function textHTML(k, numbered=true){ const t=TEXTS[k]; let n=0;
 function openText(k){ $('textBox').innerHTML=textHTML(k); $('textOv').classList.remove('hide'); }
 function closeText(){ $('textOv').classList.add('hide'); }
 
+/* ---- extra fair-marking helpers ---- */
+const NEG = v => /\bnot\b|n't|\bnever\b|\bdidn|\bwasn/i.test(norm(v).replace(/’/g,"'"));
+function FULL(v, info, startRe, startTxt, foundTxt, infoMsg){ const t=norm(v); const okInfo=has(t,info);
+  let sm=''; if(!startRe.test(t)) sm = new RegExp(startRe.source,'i').test(t) ? 'Start with a <b>capital letter</b>.' : 'Now write a <b>full sentence</b>. Start with <b>“'+startTxt+'”</b>'; else if(!/\.$/.test(t)) sm='Finish with a <b>full stop</b> ( . ).';
+  const okSent=!sm; const s=(okInfo?.5:0)+(okSent?.5:0);
+  if(okInfo&&okSent) return R(1,1);
+  if(okInfo) return R(.5,1,'part','You found '+foundTxt+'. '+sm);
+  if(okSent) return R(.5,1,'part','Good full sentence! '+infoMsg);
+  return R(0,1,'no',infoMsg+' Then write a full sentence. Start with <b>“'+startTxt+'”</b>'); }
+
 /* ================= STATIONS & STEPS ================= */
 const ST = {
  1:'Question Words', 2:'Key Words', 3:'Question Types & Tricks', 4:'Answer in a Full Sentence', 5:'Exam Practice'
@@ -223,7 +233,7 @@ add({st:2, skill:'Key words', marks:1, type:'key', textKey:'bike', inline:true, 
 add({st:2, skill:'Key words', marks:1, type:'key', textKey:'bike', inline:true, text:'What did Adam give Lina?', words:['What','did','Adam','give','Lina'], keys:['Adam','give','Lina'],
   check:v=>has(v,['plaster'])?R(1,1):R(0,1,null,'Find <b>gave</b> in paragraph 3.'), model:'a plaster', hint:'Key word: <b>give</b>. In the text it is <b>gave</b>.'});
 add({st:2, skill:'Key words', marks:1, type:'text', textKey:'bike', inline:true, text:'Read paragraph 3. Find and copy the word that tells you Lina spoke <b>quietly</b>.',
-  check:v=>{ const f=found(v,['whispered']); return f.got.length||f.near.length?R(1,1):R(0,1,null,'Look at the word after the speech marks.'); }, model:'whispered', hint:'Look after <b>‘Thank you,’</b>.'});
+  check:v=>{ const f=found(v,['whispered']); if(f.got.length) return R(1,1); if(f.near.length) return R(.5,1,'part','You found the right word! Now copy it <b>exactly</b>: check every letter.'); return R(0,1,null,'Look at the word after the speech marks.'); }, model:'whispered', hint:'Look after <b>‘Thank you,’</b>.'});
 
 /* ---------- STATION 3 ---------- */
 add({type:'teach', st:3, html:`<h1>Station 3: Question Types & Tricks</h1>
@@ -246,12 +256,12 @@ add({st:3, skill:'True or False', marks:1, type:'tf', textKey:'puppy', inline:tr
   items:['Maya opened the door quickly.','The puppy’s fur was dirty.'], answer:[false,true], model:'False (she opened it <b>slowly</b>) · True', hint:'Check every word. Is it <b>quickly</b> or <b>slowly</b> in paragraph 1?'});
 add({st:3, skill:'Order it', marks:1, type:'order', textKey:'puppy', inline:true, text:'<b>Put in order.</b> Number the events 1–4.',
   items:['A girl knocked on the door.','Maya heard a tiny sound.','Maya gave the puppy some milk.','Maya opened the door slowly.'], answer:[4,1,3,2], model:'1 tiny sound · 2 opened the door · 3 milk · 4 a girl knocked', hint:'Paragraph 1 → 2 → 3 → 4. The story goes in order.'});
-add({st:3, skill:'How do you know?', marks:.5, type:'mcq', textKey:'puppy', inline:true, text:'<b>How do you know?</b> Read paragraph 4. How did the puppy feel when it saw the girl?',
+add({st:3, sub:'a', skill:'How do you know?', marks:.5, type:'mcq', textKey:'puppy', inline:true, text:'<b>How do you know?</b> Read paragraph 4. How did the puppy feel when it saw the girl?',
   options:['happy','scared','sad'], answer:0, model:'happy', hint:'What did the puppy do with its tail?'});
-add({st:3, skill:'How do you know?', marks:.5, type:'text', textKey:'puppy', inline:true, text:'Copy the <b>words</b> from paragraph 4 that show how the puppy felt.',
-  check:v=>/wag|jump/i.test(v)?R(.5,.5):R(0,.5,null,'Look at the end of paragraph 4.'), model:'it jumped up and wagged its tail', hint:'The clue is in the last sentence.'});
+add({st:3, sub:'b', skill:'How do you know?', marks:.5, type:'text', textKey:'puppy', inline:true, text:'Copy the <b>words</b> from paragraph 4 that show how the puppy felt.',
+  check:v=>{ const t=low(v).replace(/’/g,"'"); if(/jumped up/.test(t)||/wagged (its|it's) tail/.test(t)) return R(.5,.5); if(/jump|wag|tail/.test(t)) return R(0,.5,'part','You found the right part of the story! Now copy the words <b>exactly</b> as they are in paragraph 4.'); return R(0,.5,null,'Look at the end of paragraph 4. What did the puppy do?'); }, model:'it jumped up and wagged its tail (or: jumped up / wagged its tail)', hint:'The clue is in the last sentence.'});
 add({st:3, skill:'Why → because', marks:1, type:'text', long:true, textKey:'puppy', inline:true, text:'<b>Why?</b> Read paragraphs 2 and 3. Why did Maya wrap the puppy in a warm towel? Start with <b>because</b>.',
-  check:v=>{ const idea=has(v,['wet','cold','shivering','shiver','rain','rainy']); const bc=/^\s*because/i.test(v); if(idea) return R(1,1,null,bc?'':'Good idea! Remember to start with <b>because</b>.'); return R(0,1,null,'What was the puppy like in paragraph 2?'); },
+  check:v=>{ const idea=has(v,['wet','cold','shivering','shiver','rain','rainy']); const bc=/^\s*because/i.test(v); if(idea&&NEG(v)) return R(0,1,'no','Read paragraph 2 again. Was the puppy <b>warm and dry</b>, or <b>wet and shivering</b>?'); if(idea) return R(1,1,null,bc?'':'Good idea! Remember to start with <b>because</b>.'); return R(0,1,null,'What was the puppy like in paragraph 2?'); },
   model:'Because the puppy was wet and shivering.', hint:'Paragraph 2: the puppy was <b>wet</b> and <b>shivering</b>.'});
 add({st:3, skill:'Why the “!”', marks:1, type:'mcq', textKey:'puppy', inline:true, text:'<i>‘Poor little thing!’ cried Maya.</i> Why did the writer use an <b>exclamation mark</b>?',
   options:['to show that Maya was asking a question','to show that Maya felt very sorry for the puppy','to show that Maya was angry with the puppy'], answer:1, model:'to show that Maya felt very sorry for the puppy', hint:'An exclamation mark shows a <b>strong feeling</b>. Which feeling fits <b>Poor little thing</b>?'});
@@ -264,17 +274,17 @@ add({type:'teach', st:4, html:`<h1>Station 4: Answer in a Full Sentence</h1>
 add({st:4, skill:'Full sentence', marks:1, type:'mcq', textKey:'bike', inline:true, text:'Where did Lina go on Saturday? Choose the <b>best</b> answer.',
   options:['park.','Lina went to the park.','Lina go to the park.'], answer:1, model:'Lina went to the park.', hint:'Capital letter, full stop and the past tense <b>went</b>.'});
 add({st:4, skill:'Full sentence', marks:1, type:'text', textKey:'puppy', inline:true, text:'Read paragraph 3. What did Maya give the puppy? Answer in a <b>full sentence</b>.',
-  check:v=>{ const t=norm(v); let s=0,m=[]; if(has(t,['milk'])) s+=.5; else m.push('What did she give it? Look in paragraph 3.'); if(/\bgave\b/i.test(t)&&/^[A-Z]/.test(t)&&/[.!]$/.test(t)) s+=.5; else m.push('Start with <b>Maya gave…</b> and end with a full stop.'); return R(s,1,null,m.join(' ')); },
+  check:v=>FULL(v,['milk'],/^(Maya|She) gave\b/,'Maya gave…','the right detail: <b>milk</b>','What did Maya give the puppy? Look in paragraph 3.'),
   model:'Maya gave the puppy some milk.', hint:'Start with <b>Maya gave the puppy…</b>'});
 add({st:4, skill:'Full sentence', marks:1, type:'text', textKey:'puppy', inline:true, text:'Read paragraph 4. Who knocked on the door? Answer in a <b>full sentence</b>.',
-  check:v=>{ const t=norm(v); let s=0,m=[]; if(has(t,['girl'])) s+=.5; else m.push('Who knocked? Look in paragraph 4.'); if(/knocked/i.test(t)&&/^[A-Z]/.test(t)&&/[.!]$/.test(t)) s+=.5; else m.push('Use the words from the question: <b>… knocked on the door.</b>'); return R(s,1,null,m.join(' ')); },
+  check:v=>FULL(v,['girl'],/^(A|The) girl knocked on the door\b/,'A girl knocked on the door.','the right person: <b>a girl</b>','Who knocked on the door? Look in paragraph 4.'),
   model:'A girl knocked on the door.', hint:'Use the question words: <b>A … knocked on the door.</b>'});
 
 /* ---------- STATION 5 ---------- */
 add({type:'teach', st:5, html:`<h1>Station 5: Exam Practice</h1>
  <div class="rule">⭐ Now use <b>all</b> your tricks, like in the real exam!</div>
  <ol class="steps"><li>Read the text <b>once</b> from start to end.</li><li>Read the question. Find the <b>question word</b> and the <b>key word</b>.</li><li>Go to the paragraph. Find the answer.</li><li>Check: capital letter · full stop · spelling.</li></ol>
- <div class="small">In the exam, the paragraphs have no numbers. Count them: the first long part is paragraph 1. “Dear Grandma,” is the greeting, not a paragraph.</div>`});
+ <div class="small">Here the paragraphs have numbers to help you. In the exam, they may have <b>no numbers</b>, so learn to count them: the first long part is paragraph 1. “Dear Grandma,” is the greeting, not a paragraph.</div>`});
 add({type:'read', st:5, textKey:'letter'});
 add({st:5, skill:'Find it', marks:1, type:'text', textKey:'letter', text:'Who wrote this letter?',
   check:v=>has(v,['yusuf'])?R(1,1):R(0,1,null,'Look at the name at the <b>end</b> of the letter.'), model:'Yusuf', hint:'The writer’s name is at the end of a letter.'});
@@ -283,29 +293,40 @@ add({st:5, skill:'Find it', marks:1, type:'mcq', textKey:'letter', text:'Read pa
 add({st:5, skill:'Key words', marks:1, type:'text', textKey:'letter', text:'Read paragraph 2. Who is Mr Ali?',
   check:v=>has(v,['farmer'])?R(1,1):R(0,1,null,'Find <b>Mr Ali</b> in paragraph 2. Read the words after his name.'), model:'the farmer', hint:'Key word: <b>Mr Ali</b>.'});
 add({st:5, skill:'Why → because', marks:1, type:'text', long:true, textKey:'letter', text:'Read paragraph 2. Why did Yusuf jump? Start with <b>because</b>.',
-  check:v=>has(v,['mooed','moo','mooing'])?R(1,1,null,/^\s*because/i.test(v)?'':'Good! Remember to start with <b>because</b>.'):R(0,1,null,'Find <b>I jumped</b>. What did the cow do?'), model:'Because the cow mooed loudly.', hint:'Find <b>jumped</b> at the end of paragraph 2.'});
+  check:v=>{ const idea=has(v,['mooed','moo','mooing','moos','noise'])||/\bloud(ly)?\b/i.test(v); if(idea&&NEG(v)) return R(0,1,'no','Read paragraph 2 again. Did the cow moo, or not?'); if(idea) return R(1,1,null,/^\s*because/i.test(v)?'':'Good! Remember to start with <b>because</b>.'); return R(0,1,null,'Find <b>I jumped</b>. What did the cow do?'); }, model:'Because the cow mooed loudly.', hint:'Find <b>jumped</b> at the end of paragraph 2.'});
 add({st:5, skill:'Find it', marks:1, type:'text', textKey:'letter', text:'Read paragraph 3. How many strawberries did Yusuf pick?',
-  check:v=>has(v,['twenty','20'])||/\b20\b/.test(v)?R(1,1):R(0,1,null,'<b>How many</b> → a number. Find <b>I picked</b>.'), model:'twenty', hint:'<b>How many</b> → look for a number.'});
+  check:v=>{ const n=has(v,['twenty'])||/\b20\b/.test(v); if(n&&NEG(v)) return R(0,1,'no','Read paragraph 3 again: <b>I picked …!</b>'); return n?R(1,1):R(0,1,null,'<b>How many</b> → a number. Find <b>I picked</b>.'); }, model:'twenty', hint:'<b>How many</b> → look for a number.'});
 add({st:5, skill:'Word meaning', marks:1, type:'text', textKey:'letter', text:'Read paragraph 3. Find and copy <b>one word</b> that means <i>just picked, not old</i>.',
-  check:v=>found(v,['fresh']).got.length?R(1,1):R(0,1,null,'Look at the words just before <b>strawberries</b>.'), model:'fresh', hint:'It describes the strawberries in paragraph 3.'});
+  check:v=>{ const f=found(v,['fresh']); if(f.got.length) return R(1,1); if(f.near.length||/\bfre?sh?\b|\bfres\b|\bfrsh\b/i.test(v)) return R(.5,1,'part','You found the right word! Now copy it <b>exactly</b>: check every letter.'); return R(0,1,null,'Look at the words just before <b>strawberries</b>.'); }, model:'fresh', hint:'It describes the strawberries in paragraph 3.'});
 add({st:5, skill:'Find and copy', marks:1, type:'text', textKey:'letter', text:'Read paragraph 4. Find and copy the <b>contraction</b>.',
-  check:v=>ws(v).includes("can't")?R(1,1):(/\bcan ?t\b/i.test(norm(v))?R(.5,1,null,'Don’t forget the apostrophe: <b>can’t</b>.'):R(0,1,null,'A contraction has an apostrophe ( ’ ).')), model:'can’t', hint:'Look for a word with an apostrophe ( ’ ).'});
+  check:v=>ws(v).includes("can't")?R(1,1):(/\bcan ?t\b/i.test(norm(v))?R(.5,1,'part','You found the contraction! Copy it <b>exactly</b>, with the apostrophe ( ’ ).'):R(0,1,null,'A contraction has an apostrophe ( ’ ).')), model:'can’t', hint:'Look for a word with an apostrophe ( ’ ).'});
 add({st:5, skill:'True or False', marks:1, type:'tf', textKey:'letter', text:'Read paragraphs 2 and 3. True or False?',
   items:['The goats were hungry.','Hana picked more strawberries than she ate.'], answer:[true,false], model:'True · False (Hana <b>ate</b> more than she picked)', hint:'Read the sentence about Hana very carefully. Who <b>ate</b> more?'});
-add({st:5, skill:'Text type', marks:.5, type:'mcq', textKey:'letter', text:'Is this a <b>formal</b> or an <b>informal</b> letter?',
+add({st:5, sub:'a', skill:'Text type', marks:.5, type:'mcq', textKey:'letter', text:'Is this a <b>formal</b> or an <b>informal</b> letter?',
   options:['formal','informal'], answer:1, model:'informal', hint:'Is Yusuf writing to a stranger or to his grandma?'});
-add({st:5, skill:'Text type', marks:.5, type:'text', textKey:'letter', text:'Copy the <b>words</b> Yusuf uses to <b>end</b> his letter (before his name).',
+add({st:5, sub:'b', skill:'Text type', marks:.5, type:'text', textKey:'letter', text:'Copy the <b>words</b> Yusuf uses to <b>end</b> his letter (before his name).',
   check:v=>/lots of love/i.test(v)?R(.5,.5):R(0,.5,null,'Look just before the name <b>Yusuf</b>.'), model:'Lots of love,', hint:'It is just before his name.'});
 add({type:'end'});
 
-const NUMS={}; Q.forEach((q,i)=>{ if(q.marks){ NUMS[q.st]=(NUMS[q.st]||0)+1; q.num='S'+q.st+'.'+NUMS[q.st]; } });
+const NUMS={}; Q.forEach((q,i)=>{ if(q.marks){ if(q.sub!=='b') NUMS[q.st]=(NUMS[q.st]||0)+1; q.num='S'+q.st+'.'+NUMS[q.st]+(q.sub||''); } });
+const Z1='Last Friday, Sami and his dad went to the zoo by bus.', Z3='Sami was happy because he fed a baby goat.';
+const EV={ 'S1.1':[0,Z1],'S1.2':[0,Z3],'S1.3':[0,Z1],'S1.4':[0,Z1],'S1.5':[0,Z1],'S1.6':[0,'They saw three tall giraffes.'],'S1.7':[0,Z3],
+ 'S2.1':[2,'she rode it to the park with her brother, Adam.'],'S2.2':[2,'Adam rode his old blue scooter.'],'S2.3':[3,'At the park, Lina fell off the bike and hurt her knee.'],'S2.4':[3,'Adam helped her up and gave her a plaster.'],'S2.5':[3,'‘Thank you,’ Lina whispered.'],
+ 'S3.1':[2,'A small, wet puppy was shivering on the step.'],'S3.2':[2,'A small, wet puppy was shivering on the step.'],'S3.3':['1 and 2','She opened it slowly. … Its fur was dirty …'],'S3.4':['1 to 4','tiny sound → opened it slowly → gave it some milk → a girl knocked'],
+ 'S3.5a':[4,'it jumped up and wagged its tail.'],'S3.5b':[4,'it jumped up and wagged its tail.'],'S3.6':[2,'A small, wet puppy was shivering on the step.'],'S3.7':[3,'‘Poor little thing!’ cried Maya.'],
+ 'S4.1':[2,'On Saturday, she rode it to the park …'],'S4.2':[3,'She wrapped the puppy in a warm towel and gave it some milk.'],'S4.3':[4,'Later, a girl knocked on the door.'],
+ 'S5.1':['the end','Lots of love, Yusuf'],'S5.2':[1,'Last Sunday, our class went on a trip to the farm!'],'S5.3':[2,'Mr Ali, the farmer, showed us how to milk a cow.'],'S5.4':[2,'the cow mooed loudly and I jumped!'],'S5.5':[3,'I picked twenty!'],'S5.6':[3,'we picked fresh strawberries.'],'S5.7':[4,'I can’t wait to see you next week.'],
+ 'S5.8':['2 and 3','we fed the hungry goats … Hana ate more strawberries than she picked.'],'S5.9a':['the start and the end','Dear Grandma, … Lots of love,'],'S5.9b':['the end','Lots of love,'] };
+Q.forEach(q=>{ if(q.marks&&EV[q.num]) q.ev=EV[q.num]; });
+function evHTML(q){ if(!q.ev) return ''; const [p,t]=q.ev; return `<div class="small" style="margin-top:6px">📖 <b>From the text${p===0?'':typeof p==='number'?' (paragraph '+p+')':' ('+(/^\d/.test(p)?'paragraphs ':'')+p+')'}:</b> “${t}”</div>`; }
 
 /* ================= STATE ================= */
 const S = { name:'', id:'', test:false, i:0, ans:{}, first:{}, final:{}, tries:{}, hints:{}, started:null, sent:false, stSent:{} };
 const marked = Q.filter(q=>q.marks); const MAX = marked.reduce((a,q)=>a+q.marks,0);
 const fmt = x => (Math.round(x*2)/2).toString().replace('.5','½').replace(/^0½/,'½');
 function scoreNow(){ return Object.values(S.first).reduce((a,r)=>a+(r?r.score:0),0); }
-function pill(){ $('scorePill').textContent='⭐ '+fmt(scoreNow())+' / '+MAX; $('prog').style.width=(100*S.i/(Q.length-1))+'%'; }
+function pill(){ const q=Q[S.i]; $('scorePill').textContent=q&&q.st?'⭐ Station '+q.st+' of 5':'⭐ Reading Workshop'; $('prog').style.width=(100*S.i/(Q.length-1))+'%'; }
+function finalNow(){ return Object.values(S.final).reduce((a,r)=>a+(r?r.score:0),0); }
 function actions(btns){ const a=$('actions'); a.innerHTML=''; btns.forEach(b=>{ const e=document.createElement('button'); e.className='btn '+(b.cls||'main'); e.textContent=b.t; e.disabled=!!b.dis; if(b.id) e.id=b.id; e.onclick=b.f; a.appendChild(e); }); }
 const KEY='spark-y3-examnight2-v1'+(TEACHER_MODE?'-test':'');
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} }
@@ -356,7 +377,8 @@ function grade(q){ const v=S.ans[S.i];
   if(q.type==='tf'){ let s=0; v.forEach((x,k)=>{ if(x===q.answer[k]) s+=.5; }); return R(s,1,null,s<1?q.hint:''); } }
 const PRAISE=['Brilliant! ⭐','Super work! 🌟','Well done! ✨','Fantastic! 🎉','You’ve got it! 💜'];
 function showFeedback(q,r){ const k=r.kind; const tries=S.tries[S.i]||0; const showModel=k==='ok'||tries>=2;
-  $('fb').innerHTML=`<div class="fb ${k}"><b class="h">${k==='ok'?PRAISE[S.i%5]:k==='part'?'Nearly there!':'Not quite yet.'} <span class="small">(${fmt(r.score)} / ${fmt(r.max)})</span></b>${r.msg&&!(k==='ok'&&!r.msg)?`<div>${r.msg}</div>`:''}${showModel?`<div class="model">✔ <b>Answer:</b> ${q.model}</div>`:'<div class="small">Use the tip and try once more.</div>'}</div>`;
+  if(!showModel) $('hintBox').innerHTML=`<div class="hintbox">💡 ${q.hint}</div>`;
+  $('fb').innerHTML=`<div class="fb ${k}"><b class="h">${k==='ok'?PRAISE[S.i%5]:k==='part'?'Nearly there!':'Not quite yet.'}</b>${r.msg&&!(k==='ok'&&!r.msg)?`<div>${r.msg}</div>`:''}${showModel?`<div class="model">✔ <b>${k==='ok'?'Answer':'Look at the answer'}:</b> ${q.model}${evHTML(q)}</div>`:'<div class="small">💡 Read the hint and try again.</div>'}</div>`;
   if(q.type==='mcq'&&showModel) document.querySelectorAll('.opt').forEach(b=>{ const kk=+b.dataset.k; if(kk===q.answer) b.classList.add('ok'); else if(kk===S.ans[S.i]) b.classList.add('no'); }); }
 function setActions(q){ const r=S.final[S.i]; const tries=S.tries[S.i]||0; const can=answered(q)&&(!r||(r.score<r.max&&tries<2));
   const label=!r?'Check ✔':(r.score>=r.max?'Done ✔':(tries>=2?'Checked':'Check again ✔'));
@@ -384,13 +406,13 @@ function stScore(st){ let got=0,max=0; Q.forEach((q,i)=>{ if(q.st===st&&q.marks)
 function stText(st){ const L=[]; const sc=stScore(st); L.push(`Station ${st}: ${ST[st]} — first try ${fmt(sc.got)} / ${sc.max}`);
   Q.forEach((q,i)=>{ if(q.st!==st||!q.marks) return; const f=S.first[i]; if(f&&f.score>=f.max) return;
     const a=S.ans[i]; const ans=q.type==='mcq'?(q.options[a]||''):q.type==='key'?(a?a.a:''):Array.isArray(a)?a.map(x=>typeof x==='boolean'?(x?'True':'False'):x).join(' | '):a;
-    L.push(`  ${q.num} [${q.skill}] ${f?fmt(f.score):'skipped'}/${fmt(q.marks)} · tries ${S.tries[i]||0}${S.hints[i]?' · used hint':''}`); L.push('     Answer: '+norm(String(ans===undefined?'(no answer)':ans))); L.push('     Correct: '+String(q.model).replace(/<[^>]+>/g,'')); });
+    const fn=S.final[i]; L.push(`  ${q.num.replace(/^S\d\./,'Q')} [${q.skill}] first try ${f?fmt(f.score):'skipped'}/${fmt(q.marks)} · after 2nd try ${fn?fmt(fn.score):'-'}/${fmt(q.marks)} · tries ${S.tries[i]||0}${S.hints[i]?' · pressed Hint':''}`); L.push('     Answer: '+norm(String(ans===undefined?'(no answer)':ans))); L.push('     Correct: '+String(q.model).replace(/<[^>]+>/g,'')); });
   return L.join('\n'); }
 function sendStation(st){ if(S.test||S.stSent[st]) return; const sc=stScore(st); S.stSent[st]=true; save();
   toSheet({type:'station',paper:SETTINGS.paper,station:st,title:ST[st],score:sc.got,subject:`Spark Exam Night 2 – ${S.name} (${S.id}) – Station ${st}: ${fmt(sc.got)}/${sc.max}`,report:'SPARK ACADEMY – Year 3 Exam Night 2 (Reading Workshop)\nStudent: '+S.name+'\nSPK ID: '+S.id+'\n\n'+stText(st)}); }
 function toSheet(payload){ if(!SETTINGS.sheetUrl||!S.id||S.test) return Promise.resolve(false);
   return fetch(SETTINGS.sheetUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({id:S.id,name:S.name},payload))}).then(()=>true).catch(()=>false); }
-function finalText(){ const tot=scoreNow(); const L=['SPARK ACADEMY – Year 3 Exam Night 2 (Reading Workshop) – FINAL REPORT','Student: '+S.name,'SPK ID: '+S.id,'Date: '+new Date().toLocaleString('en-GB'),'First-try score: '+fmt(tot)+' / '+MAX+' ('+Math.round(100*tot/MAX)+'%)',''];
+function finalText(){ const tot=scoreNow(); const L=['SPARK ACADEMY – Year 3 Exam Night 2 (Reading Workshop) – FINAL REPORT','Student: '+S.name,'SPK ID: '+S.id,'Date: '+new Date().toLocaleString('en-GB'),'First-try score: '+fmt(tot)+' / '+MAX+' ('+Math.round(100*tot/MAX)+'%)','After the second try: '+fmt(finalNow())+' / '+MAX,''];
   [1,2,3,4,5].forEach(st=>{ const sc=stScore(st); L.push(`Station ${st} ${ST[st]}: ${fmt(sc.got)} / ${sc.max}`); }); L.push('');
   [1,2,3,4,5].forEach(st=>{ L.push(stText(st)); L.push('================='); }); return {text:L.join('\n'),tot}; }
 function renderEnd(){
@@ -398,8 +420,8 @@ function renderEnd(){
   if(!renderEnd.played){ renderEnd.played=true; playSound('ok'); }
   const sk={}; Q.forEach((q,i)=>{ if(!q.marks) return; sk[q.skill]=sk[q.skill]||{g:0,m:0}; sk[q.skill].m+=q.marks; sk[q.skill].g+=S.first[i]?S.first[i].score:0; });
   const good=Object.entries(sk).filter(([k,v])=>v.g/v.m>=.8).map(([k])=>k), prac=Object.entries(sk).filter(([k,v])=>v.g/v.m<.6).map(([k])=>k);
-  $('app').innerHTML=`<div class="card" style="text-align:center"><img src="${IMG.mascot}" style="width:110px" alt=""><h1>Well done, ${esc(S.name)}!</h1>${S.test?'<div class="small">🧪 Teacher test – nothing will be sent</div>':''}<div class="stars">${stars}</div><div class="big">${fmt(tot)} / ${MAX}</div></div>
-   <div class="card"><table class="sum">${[1,2,3,4,5].map(st=>{ const sc=stScore(st); return `<tr><td>Station ${st} · ${ST[st]}</td><td style="text-align:right"><b>${fmt(sc.got)} / ${sc.max}</b></td></tr>`; }).join('')}</table></div>
+  $('app').innerHTML=`<div class="card" style="text-align:center"><img src="${IMG.mascot}" style="width:110px" alt=""><h1>Well done, ${esc(S.name)}!</h1>${S.test?'<div class="small">🧪 Teacher test – nothing will be sent</div>':''}<div class="stars">⭐⭐⭐</div><div>You finished all 5 stations!</div></div>
+   <div class="card"><table class="sum">${[1,2,3,4,5].map(st=>`<tr><td>Station ${st} · ${ST[st]}</td><td style="text-align:right"><b>✔</b></td></tr>`).join('')}</table></div>
    <div class="card"><h2>💜 I am good at</h2><div class="chips">${good.length?good.map(x=>`<span>${x}</span>`).join(''):'<span>Keep going — you are learning!</span>'}</div><h2 style="margin-top:12px">🎯 I will practise</h2><div class="chips">${prac.length?prac.map(x=>`<span>${x}</span>`).join(''):'<span>Everything looks great!</span>'}</div></div>
    <div class="card"><h2>⭐ My Reading tricks for the exam</h2><ol class="recap">
     <li>Read the text <b>once</b> from start to end.</li><li>The <b>question word</b> tells me what to find: Who → person · Where → place · When → time · How many → number.</li>
